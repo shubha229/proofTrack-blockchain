@@ -178,7 +178,7 @@ Or deploy frontend using Vercel.
 Frontend: [Live Demo](https://proof-track-blockchain.vercel.app/)
 
 Network:
-Ethereum Sepolia Testnet
+Smart contract tested locally using Hardhat network.
 
 ---
 
