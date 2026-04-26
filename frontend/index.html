@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProofTrack — Anti-Counterfeit System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #07090f;
+      --surface:  #0e1118;
+      --panel:    #13181f;
+      --panel2:   #181e27;
+      --border:   #242c38;
+      --border2:  #2d3748;
+      --accent:   #38bdf8;
+      --accent-dim: rgba(56,189,248,.12);
+      --green:    #34d399;
+      --green-dim: rgba(52,211,153,.12);
+      --red:      #f87171;
+      --red-dim:  rgba(248,113,113,.1);
+      --purple:   #a78bfa;
+      --yellow:   #fbbf24;
+      --text:     #f1f5f9;        /* near-white — primary text */
+      --text-2:   #94a3b8;        /* secondary text */
+      --text-3:   #64748b;        /* tertiary / placeholder */
+      --mono:     'IBM Plex Mono', monospace;
+      --sans:     'Outfit', sans-serif;
+    }
+
+    html { font-size: 16px; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 1rem;
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* subtle dot-grid bg */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: radial-gradient(circle, rgba(56,189,248,.06) 1px, transparent 1px);
+      background-size: 32px 32px;
+      pointer-events: none; z-index: 0;
+    }
+
+    /* glow top */
+    body::after {
+      content: '';
+      position: fixed; top: -200px; left: 50%; transform: translateX(-50%);
+      width: 700px; height: 400px;
+      background: radial-gradient(ellipse, rgba(56,189,248,.07) 0%, transparent 70%);
+      pointer-events: none; z-index: 0;
+    }
+
+    .app {
+      position: relative; z-index: 1;
+      max-width: 860px; margin: 0 auto;
+      padding: 28px 20px 100px;
+    }
+
+    /* ── HEADER ─────────────────────────────────────────────────── */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-bottom: 28px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 32px;
+    }
+
+    .logo { display: flex; align-items: center; gap: 14px; }
+
+    .logo-mark {
+      width: 44px; height: 44px;
+      background: linear-gradient(135deg, var(--accent) 0%, #0ea5e9 100%);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      box-shadow: 0 0 24px rgba(56,189,248,.25);
+      flex-shrink: 0;
+    }
+
+    .logo-text h1 {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: var(--text);
+      line-height: 1.1;
+    }
+    .logo-text h1 span { color: var(--accent); }
+    .logo-text p {
+      font-size: 0.72rem;
+      font-family: var(--mono);
+      color: var(--text-3);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    /* wallet btn */
+    .header-right { display: flex; align-items: center; gap: 10px; }
+
+    #walletBtn {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border2);
+      border-radius: 10px;
+      color: var(--text-2);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      padding: 9px 16px;
+      cursor: pointer;
+      transition: all .2s;
+      white-space: nowrap;
+    }
+    #walletBtn:hover { border-color: var(--accent); color: var(--accent); }
+    #walletBtn.connected { border-color: rgba(52,211,153,.5); color: var(--green); }
+
+    .pulse-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--text-3); flex-shrink: 0;
+      transition: background .3s;
+    }
+    .pulse-dot.on {
+      background: var(--green);
+      box-shadow: 0 0 0 0 rgba(52,211,153,.6);
+      animation: ripple 2s ease-out infinite;
+    }
+    @keyframes ripple {
+      0%   { box-shadow: 0 0 0 0 rgba(52,211,153,.6); }
+      70%  { box-shadow: 0 0 0 8px rgba(52,211,153,0); }
+      100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); }
+    }
+
+    /* ── ROLE BADGE ─────────────────────────────────────────────── */
+    .role-badge {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      border: 1px solid transparent;
+    }
+    .rb-none         { background: #1a2030; color: var(--text-3); border-color: var(--border); }
+    .rb-admin        { background: rgba(251,191,36,.1); color: var(--yellow); border-color: rgba(251,191,36,.35); }
+    .rb-manufacturer { background: var(--accent-dim); color: var(--accent); border-color: rgba(56,189,248,.35); }
+    .rb-distributor  { background: rgba(167,139,250,.1); color: var(--purple); border-color: rgba(167,139,250,.35); }
+    .rb-retailer     { background: var(--green-dim); color: var(--green); border-color: rgba(52,211,153,.35); }
+
+    /* ── TABS ───────────────────────────────────────────────────── */
+    .tabs {
+      display: flex; gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 5px;
+      margin-bottom: 28px;
+    }
+    .tab {
+      flex: 1;
+      padding: 11px 6px;
+      background: transparent; border: none;
+      border-radius: 10px;
+      color: var(--text-3);
+      font-family: var(--sans);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .2s;
+      letter-spacing: 0.2px;
+    }
+    .tab:hover:not(.active) { color: var(--text-2); background: rgba(255,255,255,.03); }
+    .tab.active {
+      background: var(--panel2);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0,0,0,.4);
+    }
+
+    /* ── PANELS ─────────────────────────────────────────────────── */
+    .panel { display: none; animation: fadeUp .3s ease; }
+    .panel.active { display: block; }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+
+    /* ── CARD ───────────────────────────────────────────────────── */
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 20px;
+    }
+
+    .card-head {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 24px;
+    }
+    .card-head-line {
+      width: 4px; height: 20px;
+      background: linear-gradient(to bottom, var(--accent), #0ea5e9);
+      border-radius: 2px; flex-shrink: 0;
+    }
+    .card-head h2 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.2px;
+    }
+
+    /* ── FORM FIELDS ────────────────────────────────────────────── */
+    .field { margin-bottom: 18px; }
+
+    label {
+      display: block;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--text-2);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    input, select {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.875rem;
+      padding: 12px 16px;
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+      -webkit-appearance: none;
+    }
+    input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(56,189,248,.12);
+    }
+    input::placeholder { color: var(--text-3); }
+    select { cursor: pointer; }
+    select option { background: var(--panel); color: var(--text); }
+
+    /* ── BUTTONS ────────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 13px 22px;
+      border-radius: 10px; border: none;
+      font-family: var(--sans);
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .2s;
+      letter-spacing: 0.1px;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #04111a;
+      box-shadow: 0 0 20px rgba(56,189,248,.18);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: #7dd3fc;
+      box-shadow: 0 0 32px rgba(56,189,248,.35);
+      transform: translateY(-1px);
+    }
+    .btn-ghost {
+      background: var(--surface);
+      color: var(--text-2);
+      border: 1px solid var(--border2);
+    }
+    .btn-ghost:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .btn-danger {
+      background: rgba(248,113,113,.12);
+      color: var(--red);
+      border: 1px solid rgba(248,113,113,.3);
+    }
+    .btn-danger:hover:not(:disabled) { background: rgba(248,113,113,.2); }
+
+    .btn:disabled { opacity: .38; cursor: not-allowed; transform: none !important; }
+    .btn-full { width: 100%; }
+
+    .btn-row { display: flex; gap: 10px; }
+    .btn-row input { flex: 1; min-width: 0; }
+
+    /* loading state */
+    .spin {
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 2px solid transparent; border-top-color: currentColor;
+      animation: spin .65s linear infinite; display: none; flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading .spin { display: block; }
+    .loading .btn-label { display: none; }
+
+    /* ── INFO BOX ───────────────────────────────────────────────── */
+    .info-box {
+      background: var(--accent-dim);
+      border: 1px solid rgba(56,189,248,.2);
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 20px;
+      font-size: 0.85rem;
+      color: var(--text-2);
+      line-height: 1.65;
+    }
+    .info-box strong { color: var(--accent); font-weight: 600; }
+
+    /* ── TOAST ──────────────────────────────────────────────────── */
+    #toast {
+      position: fixed; bottom: 28px; right: 24px; z-index: 1000;
+      max-width: 380px;
+      background: var(--panel2);
+      border: 1px solid var(--border2);
+      border-radius: 12px;
+      padding: 14px 20px;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      color: var(--text-2);
+      display: flex; align-items: center; gap: 10px;
+      transform: translateY(90px); opacity: 0;
+      transition: all .35s cubic-bezier(.34,1.56,.64,1);
+      box-shadow: 0 8px 32px rgba(0,0,0,.4);
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+    #toast.success { border-color: rgba(52,211,153,.5); color: var(--green); }
+    #toast.error   { border-color: rgba(248,113,113,.5); color: var(--red); }
+    #toast.info    { border-color: rgba(56,189,248,.4);  color: var(--accent); }
+
+    /* ── VERIFY RESULT ──────────────────────────────────────────── */
+    .result-box {
+      margin-top: 22px;
+      border-radius: 14px; padding: 24px;
+      animation: fadeUp .35s ease;
+    }
+    .result-authentic {
+      background: var(--green-dim);
+      border: 1px solid rgba(52,211,153,.35);
+    }
+    .result-fake {
+      background: var(--red-dim);
+      border: 1px solid rgba(248,113,113,.35);
+    }
+    .result-warn {
+      background: rgba(251,191,36,.07);
+      border: 1px solid rgba(251,191,36,.3);
+    }
+
+    .verdict {
+      display: flex; align-items: center; gap: 14px;
+      margin-bottom: 22px; padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .verdict-icon { font-size: 2.4rem; line-height: 1; flex-shrink: 0; }
+    .verdict-text h3 {
+      font-size: 1.3rem;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+      line-height: 1.2;
+    }
+    .verdict-text p {
+      font-size: 0.82rem;
+      color: var(--text-2);
+      margin-top: 4px;
+      font-family: var(--mono);
+    }
+    .result-authentic .verdict-text h3 { color: var(--green); }
+    .result-fake      .verdict-text h3 { color: var(--red); }
+    .result-warn      .verdict-text h3 { color: var(--yellow); }
+
+    /* meta grid */
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+    .meta-cell {
+      background: rgba(0,0,0,.25);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .meta-cell.full { grid-column: span 2; }
+    .meta-k {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      font-weight: 500;
+      color: var(--text-3);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+    .meta-v {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      color: var(--text);
+      word-break: break-all;
+      line-height: 1.5;
+    }
+
+    /* ── SUPPLY CHAIN ───────────────────────────────────────────── */
+    .chain-head {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--text-3);
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      margin-bottom: 16px;
+    }
+    .chain-track {
+      display: flex; align-items: flex-start;
+      overflow-x: auto; gap: 0;
+      padding-bottom: 10px;
+    }
+    .chain-node {
+      display: flex; flex-direction: column; align-items: center;
+      min-width: 110px;
+    }
+    .c-dot {
+      width: 42px; height: 42px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; border: 2px solid transparent;
+      position: relative;
+    }
+    .c-dot.mfr  { background: var(--accent-dim); border-color: var(--accent); }
+    .c-dot.dist { background: rgba(167,139,250,.12); border-color: var(--purple); }
+    .c-dot.ret  { background: var(--green-dim); border-color: var(--green); }
+    .c-dot::after {
+      content: '';
+      position: absolute; inset: -5px;
+      border-radius: 50%;
+      border: 1px solid currentColor;
+      opacity: .2;
+    }
+    .c-dot.mfr::after  { color: var(--accent); }
+    .c-dot.dist::after { color: var(--purple); }
+    .c-dot.ret::after  { color: var(--green); }
+    .c-line {
+      flex: 1; height: 2px;
+      background: linear-gradient(to right, var(--border2), var(--border));
+      margin-top: 20px; min-width: 20px;
+      position: relative;
+    }
+    .c-line::after {
+      content: '▶';
+      position: absolute; top: -8px; right: -5px;
+      font-size: 9px; color: var(--text-3);
+    }
+    .c-addr {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--text-2);
+      margin-top: 9px; text-align: center;
+    }
+    .c-role {
+      font-family: var(--mono);
+      font-size: 0.62rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-top: 4px;
+    }
+    .c-role.mfr  { color: var(--accent); }
+    .c-role.dist { color: var(--purple); }
+    .c-role.ret  { color: var(--green); }
+
+    /* ── QR ─────────────────────────────────────────────────────── */
+    .qr-section { text-align: center; margin-top: 22px; }
+    .qr-section .chain-head { margin-bottom: 12px; }
+    .qr-frame {
+      display: inline-block;
+      background: #fff;
+      padding: 14px; border-radius: 12px;
+      box-shadow: 0 4px 24px rgba(0,0,0,.5);
+    }
+
+    /* ── SCROLLBAR ──────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ═══ HEADER ═══ -->
+  <header>
+    <div class="logo">
+      <div class="logo-mark">🔍</div>
+
+      <div class="logo-text">
+        <h1>Proof<span>Track</span></h1>
+        <p>Blockchain Anti-Counterfeit System</p>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <span class="role-badge rb-admin">
+        Sepolia Testnet
+      </span>
+
+      <span id="roleDisplay" class="role-badge rb-none">
+        No Role
+      </span>
+
+      <button id="walletBtn" onclick="connectWallet()">
+        <span class="pulse-dot" id="pulseD"></span>
+        <span id="walletTxt">Connect MetaMask</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="info-box" style="margin-top:20px;">
+    ⚡ Live decentralized demo running on 
+    <strong>Ethereum Sepolia Testnet</strong><br>
+    Verify authenticity, register products, and track ownership on-chain.
+  </div>
+  <!-- ═══ TABS ═══ -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('verify')">🔎 Verify</button>
+    <button class="tab" onclick="switchTab('register')">📦 Register</button>
+    <button class="tab" onclick="switchTab('transfer')">🔄 Transfer</button>
+    <button class="tab" onclick="switchTab('admin')">🛡️ Admin</button>
+  </div>
+
+  <!-- ═══ VERIFY ═══ -->
+  <div id="tab-verify" class="panel active">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-head-line"></div>
+        <h2>Verify Product Authenticity</h2>
+      </div>
+      <div class="field">
+        <label>Product ID</label>
+        <input id="verifyId" placeholder="e.g.  PROD-2025-001" />
+      </div>
+      <button id="verifyBtn" class="btn btn-primary btn-full" onclick="verifyProduct()">
+        <span class="spin"></span>
+        <span class="btn-label">🔎 &nbsp;Verify Product</span>
+      </button>
+      <div id="verifyResult"></div>
+    </div>
+  </div>
+
+  <!-- ═══ REGISTER ═══ -->
+  <div id="tab-register" class="panel">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-head-line"></div>
+        <h2>Register New Product</h2>
+      </div>
+      <div class="info-box">
+        ⚠️ Only <strong>approved manufacturers</strong> can register products.
+        Connect MetaMask with a manufacturer wallet before submitting.
+      </div>
+      <div class="field">
+        <label>Product ID</label>
+        <input id="regId" placeholder="Unique identifier — e.g. PROD-2025-001" />
+      </div>
+      <div class="field">
+        <label>Product Name</label>
+        <input id="regName" placeholder="e.g. Premium Wireless Headphones" />
+      </div>
+      <div class="field">
+        <label>Origin / Factory</label>
+        <input id="regOrigin" placeholder="e.g. Shenzhen, China" />
+      </div>
+      <div class="field">
+        <label>Category</label>
+        <select id="regCategory">
+          <option value="">— Select category —</option>
+          <option>Electronics</option>
+          <option>Pharmaceuticals</option>
+          <option>Luxury Goods</option>
+          <option>Food &amp; Beverage</option>
+          <option>Automotive</option>
+          <option>Apparel</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <button id="regBtn" class="btn btn-primary btn-full" onclick="addProduct()">
+        <span class="spin"></span>
+        <span class="btn-label">📦 &nbsp;Register Product on Chain</span>
+      </button>
+      <div id="regQR" style="text-align:center;margin-top:20px"></div>
+    </div>
+  </div>
+
+  <!-- ═══ TRANSFER ═══ -->
+  <div id="tab-transfer" class="panel">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-head-line"></div>
+        <h2>Transfer Ownership</h2>
+      </div>
+      <div class="info-box">
+        Supply chain path: <strong>Manufacturer → Distributor → Retailer</strong><br />
+        Role validation is enforced on-chain. Only the current owner can transfer.
+      </div>
+      <div class="field">
+        <label>Product ID</label>
+        <input id="txId" placeholder="Product ID to transfer" />
+      </div>
+      <div class="field">
+        <label>New Owner Address</label>
+        <input id="txTo" placeholder="0x…" />
+      </div>
+      <button id="txBtn" class="btn btn-primary btn-full" onclick="transferProduct()">
+        <span class="spin"></span>
+        <span class="btn-label">🔄 &nbsp;Transfer Ownership</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══ ADMIN ═══ -->
+  <div id="tab-admin" class="panel">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-head-line"></div>
+        <h2>Manufacturer Whitelist</h2>
+      </div>
+      <div class="info-box">Only the <strong>contract admin</strong> can manage manufacturer approvals.</div>
+      <div class="field">
+        <label>Manufacturer Address</label>
+        <div class="btn-row">
+          <input id="mfrAddr" placeholder="0x…" />
+          <button class="btn btn-primary" onclick="approveManufacturer()">Approve</button>
+          <button class="btn btn-danger" onclick="revokeManufacturer()">Revoke</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-head-line"></div>
+        <h2>Assign Supply Chain Role</h2>
+      </div>
+      <div class="field">
+        <label>Wallet Address</label>
+        <input id="roleAddr" placeholder="0x…" />
+      </div>
+      <div class="field">
+        <label>Role</label>
+        <select id="roleSelect">
+          <option value="2">Distributor</option>
+          <option value="3">Retailer</option>
+        </select>
+      </div>
+      <button class="btn btn-primary btn-full" onclick="assignRole()">
+        Assign Role
+      </button>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-head-line"></div>
+        <h2>Check Address Role</h2>
+      </div>
+      <div class="field">
+        <label>Address</label>
+        <div class="btn-row">
+          <input id="checkAddr" placeholder="0x…" />
+          <button class="btn btn-ghost" onclick="checkRole()">Check</button>
+        </div>
+      </div>
+      <div id="roleResult" style="margin-top:14px"></div>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<div id="toast"></div>
+
+<script>
+// ── ABI ──────────────────────────────────────────────────────────────────────
+const ABI = [
+  {"inputs":[{"name":"_mfr","type":"address"}],"name":"approveManufacturer","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"name":"_mfr","type":"address"}],"name":"revokeManufacturer","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"name":"_account","type":"address"},{"name":"_role","type":"uint8"}],"name":"assignRole","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"name":"_id","type":"string"},{"name":"_name","type":"string"},{"name":"_origin","type":"string"},{"name":"_category","type":"string"}],"name":"addProduct","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"name":"_id","type":"string"},{"name":"_to","type":"address"}],"name":"transferProduct","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"name":"_id","type":"string"}],"name":"getProduct","outputs":[{"name":"name","type":"string"},{"name":"origin","type":"string"},{"name":"category","type":"string"},{"name":"manufacturer","type":"address"},{"name":"currentOwner","type":"address"},{"name":"timestamp","type":"uint256"},{"name":"history","type":"address[]"},{"name":"roleHistory","type":"uint8[]"},{"name":"exists","type":"bool"},{"name":"isAuthentic","type":"bool"}],"stateMutability":"view","type":"function"},
+  {"inputs":[{"name":"_account","type":"address"}],"name":"getRole","outputs":[{"name":"","type":"uint8"}],"stateMutability":"view","type":"function"},
+  {"inputs":[{"name":"_id","type":"string"}],"name":"isRegistered","outputs":[{"name":"","type":"bool"}],"stateMutability":"view","type":"function"},
+  {"inputs":[],"name":"admin","outputs":[{"name":"","type":"address"}],"stateMutability":"view","type":"function"}
+];
+
+// ── Config (update after deploy) ─────────────────────────────────────────────
+const CONTRACT_ADDRESS = "0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9";
+
+const ROLES       = ["None","Manufacturer","Distributor","Retailer"];
+const ROLE_CLASS  = ["rb-none","rb-manufacturer","rb-distributor","rb-retailer"];
+const CHAIN_ICONS = ["❓","🏭","🚛","🏪"];
+const CHAIN_CLS   = ["","mfr","dist","ret"];
+
+let contract, provider, signer, myAddress;
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+function switchTab(name) {
+  const ids = ['verify','register','transfer','admin'];
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', ids[i]===name));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+let ttimer;
+function toast(msg, type='info') {
+  const el = document.getElementById('toast');
+  const icon = type==='success'?'✅':type==='error'?'❌':'ℹ️';
+  el.className = 'show '+type;
+  el.textContent = icon+' '+msg;
+  clearTimeout(ttimer);
+  ttimer = setTimeout(() => el.classList.remove('show'), 4500);
+}
+
+// ── Loading ───────────────────────────────────────────────────────────────────
+function setLoad(id, on) {
+  const b = document.getElementById(id);
+  if (!b) return;
+  b.classList.toggle('loading', on);
+  b.disabled = on;
+}
+
+// ── Connect Wallet ────────────────────────────────────────────────────────────
+async function connectWallet() {
+  if (!window.ethereum) {
+    toast("Install MetaMask first","error");
+    return;
+  }
+
+  try {
+    await window.ethereum.request({
+      method:"eth_requestAccounts"
+    });
+
+    provider = new ethers.providers.Web3Provider(window.ethereum);
+
+    // Network check
+    const network = await provider.getNetwork();
+
+    if (Number(network.chainId) !== REQUIRED_CHAIN){
+      toast("Switch MetaMask to Sepolia","error");
+      return;
+    }
+
+    signer = provider.getSigner();
+    myAddress = await signer.getAddress();
+
+    contract = new ethers.Contract(
+      CONTRACT_ADDRESS,
+      ABI,
+      signer
+    );
+
+    const rn = await contract.getRole(myAddress);
+    const roleNum = Number(rn);
+
+    const adminAddr = await contract.admin();
+    const isAdmin =
+      adminAddr.toLowerCase() === myAddress.toLowerCase();
+
+    const label = isAdmin ? "Admin" : ROLES[roleNum];
+    const cls   = isAdmin ? "rb-admin" : ROLE_CLASS[roleNum];
+
+    document
+      .getElementById("walletBtn")
+      .classList.add("connected");
+
+    document
+      .getElementById("pulseD")
+      .classList.add("on");
+
+    document.getElementById("walletTxt").textContent =
+      myAddress.slice(0,6)+"…"+myAddress.slice(-4);
+
+    document.getElementById("roleDisplay").textContent=label;
+    document.getElementById("roleDisplay").className =
+      "role-badge "+cls;
+
+    toast(
+      "Connected on Sepolia — "+label,
+      "success"
+    );
+
+    // Handle wallet/account changes
+    window.ethereum.on("accountsChanged", ()=>{
+      location.reload();
+    });
+
+    window.ethereum.on("chainChanged", ()=>{
+      location.reload();
+    });
+
+  } catch(e){
+    toast(
+      "Connection failed: "+(e.message||e),
+      "error"
+    );
+  }
+}
+// ── Verify Product ────────────────────────────────────────────────────────────
+async function verifyProduct() {
+  if (!contract) { toast('Connect wallet first','error'); return; }
+  const id = document.getElementById('verifyId').value.trim();
+  if (!id) { toast('Enter a Product ID','error'); return; }
+  setLoad('verifyBtn', true);
+  try {
+    const d = await contract.getProduct(id);
+    renderProduct(id, d);
+  } catch(e) {
+    document.getElementById('verifyResult').innerHTML = `
+      <div class="result-box result-fake">
+        <div class="verdict">
+          <span class="verdict-icon">⛔</span>
+          <div class="verdict-text">
+            <h3>COUNTERFEIT DETECTED</h3>
+            <p>Product ID "${id}" has no on-chain record</p>
+          </div>
+        </div>
+        <div style="font-family:var(--mono);font-size:.82rem;color:var(--text-2);line-height:1.7">
+          This product was <strong style="color:var(--red)">never registered</strong> by any verified manufacturer.
+          It may be a counterfeit or the ID is incorrect.
+        </div>
+      </div>`;
+  }
+  setLoad('verifyBtn', false);
+}
+
+function renderProduct(id, d) {
+  const name       = d[0], origin = d[1], category = d[2];
+  const mfr        = d[3], owner  = d[4], ts       = d[5];
+  const history    = d[6], roleH  = d[7];
+  const exists     = d[8], auth   = d[9];
+
+  if (!exists) {
+    document.getElementById('verifyResult').innerHTML = `
+      <div class="result-box result-fake">
+        <div class="verdict">
+          <span class="verdict-icon">⛔</span>
+          <div class="verdict-text"><h3>NOT REGISTERED</h3><p>No record found on-chain</p></div>
+        </div>
+      </div>`;
+    return;
+  }
+
+  const date = new Date((ts.toNumber ? ts.toNumber() : Number(ts))*1000).toLocaleDateString('en-IN',{year:'numeric',month:'short',day:'numeric'});
+  const transfers = history.length - 1;
+
+  // Chain nodes
+  let chain = '';
+  for (let i = 0; i < history.length; i++) {
+    const r   = roleH[i] ? (roleH[i].toNumber ? roleH[i].toNumber() : Number(roleH[i])) : 0;
+    const cls = CHAIN_CLS[r]||'';
+    if (i > 0) chain += `<div class="c-line"></div>`;
+    chain += `
+      <div class="chain-node">
+        <div class="c-dot ${cls}">${CHAIN_ICONS[r]||'❓'}</div>
+        <div class="c-addr">${history[i].slice(0,6)}…${history[i].slice(-4)}</div>
+        <div class="c-role ${cls}">${ROLES[r]||'Unknown'}</div>
+      </div>`;
+  }
+
+  const boxCls  = auth ? 'result-authentic' : 'result-warn';
+  const icon    = auth ? '✅' : '⚠️';
+  const title   = auth ? 'AUTHENTIC PRODUCT' : 'UNVERIFIED MANUFACTURER';
+  const subtitle = auth
+    ? `Registered by a verified manufacturer on ${date}`
+    : 'Product exists but manufacturer is not whitelisted';
+
+  const qrDomId = 'qr_'+id.replace(/[^a-z0-9]/gi,'_');
+
+  document.getElementById('verifyResult').innerHTML = `
+    <div class="result-box ${boxCls}">
+      <div class="verdict">
+        <span class="verdict-icon">${icon}</span>
+        <div class="verdict-text">
+          <h3>${title}</h3>
+          <p>${subtitle}</p>
+        </div>
+      </div>
+
+      <div class="meta-grid">
+        <div class="meta-cell"><div class="meta-k">Name</div><div class="meta-v">${name}</div></div>
+        <div class="meta-cell"><div class="meta-k">Category</div><div class="meta-v">${category||'—'}</div></div>
+        <div class="meta-cell"><div class="meta-k">Origin</div><div class="meta-v">${origin}</div></div>
+        <div class="meta-cell"><div class="meta-k">Registered</div><div class="meta-v">${date}</div></div>
+        <div class="meta-cell full"><div class="meta-k">Manufacturer</div><div class="meta-v">${mfr}</div></div>
+        <div class="meta-cell full"><div class="meta-k">Current Owner</div><div class="meta-v">${owner}</div></div>
+      </div>
+
+      <div class="chain-head">Supply Chain Path — ${transfers} transfer${transfers!==1?'s':''}</div>
+      <div class="chain-track">${chain}</div>
+
+      <div class="qr-section">
+        <div class="chain-head">Product QR Code</div>
+        <div class="qr-frame" id="${qrDomId}"></div>
+      </div>
+    </div>`;
+
+  try {
+    new QRCode(document.getElementById(qrDomId), {
+      text: JSON.stringify({id, name, manufacturer: mfr, authentic: auth}),
+      width: 130, height: 130, colorDark:'#000', colorLight:'#fff'
+    });
+  } catch(e){}
+}
+
+// ── Add Product ───────────────────────────────────────────────────────────────
+async function addProduct() {
+  if (!contract) { toast('Connect wallet first','error'); return; }
+  const id  = document.getElementById('regId').value.trim();
+  const nm  = document.getElementById('regName').value.trim();
+  const or  = document.getElementById('regOrigin').value.trim();
+  const cat = document.getElementById('regCategory').value;
+  if (!id||!nm||!or||!cat) { toast('Please fill all fields','error'); return; }
+  setLoad('regBtn', true);
+  try {
+    const tx = await contract.addProduct(id, nm, or, cat);
+    toast('Transaction sent — confirming…','info');
+    await tx.wait();
+    toast(`"${nm}" registered on-chain!`, 'success');
+    document.getElementById('regQR').innerHTML =
+      `<div class="chain-head" style="margin-bottom:10px">Product QR Code</div>
+       <div class="qr-frame" id="newQR"></div>`;
+    try { new QRCode(document.getElementById('newQR'),{text:id,width:140,height:140,colorDark:'#000',colorLight:'#fff'}); } catch(e){}
+  } catch(e) { toast(parseErr(e),'error'); }
+  setLoad('regBtn', false);
+}
+
+// ── Transfer ──────────────────────────────────────────────────────────────────
+async function transferProduct() {
+  if (!contract) { toast('Connect wallet first','error'); return; }
+  const id = document.getElementById('txId').value.trim();
+  const to = document.getElementById('txTo').value.trim();
+  if (!id||!to) { toast('Fill all fields','error'); return; }
+  if (!ethers.utils.isAddress(to)) { toast('Invalid Ethereum address','error'); return; }
+  setLoad('txBtn', true);
+  try {
+    const tx = await contract.transferProduct(id, to);
+    toast('Transfer pending…','info');
+    await tx.wait();
+    toast('Product transferred successfully!','success');
+  } catch(e) { toast(parseErr(e),'error'); }
+  setLoad('txBtn', false);
+}
+
+// ── Admin ─────────────────────────────────────────────────────────────────────
+async function approveManufacturer() {
+  if (!contract) { toast('Connect wallet first','error'); return; }
+  const a = document.getElementById('mfrAddr').value.trim();
+  if (!ethers.utils.isAddress(a)) { toast('Invalid address','error'); return; }
+  try { const tx = await contract.approveManufacturer(a); toast('Approving…','info'); await tx.wait(); toast('Manufacturer approved!','success'); }
+  catch(e) { toast(parseErr(e),'error'); }
+}
+async function revokeManufacturer() {
+  if (!contract) { toast('Connect wallet first','error'); return; }
+  const a = document.getElementById('mfrAddr').value.trim();
+  if (!ethers.utils.isAddress(a)) { toast('Invalid address','error'); return; }
+  try { const tx = await contract.revokeManufacturer(a); toast('Revoking…','info'); await tx.wait(); toast('Manufacturer revoked','success'); }
+  catch(e) { toast(parseErr(e),'error'); }
+}
+async function assignRole() {
+  if (!contract) { toast('Connect wallet first','error'); return; }
+  const a = document.getElementById('roleAddr').value.trim();
+  const r = parseInt(document.getElementById('roleSelect').value);
+  if (!ethers.utils.isAddress(a)) { toast('Invalid address','error'); return; }
+  try { const tx = await contract.assignRole(a, r); toast('Assigning role…','info'); await tx.wait(); toast(ROLES[r]+' role assigned!','success'); }
+  catch(e) { toast(parseErr(e),'error'); }
+}
+async function checkRole() {
+  if (!contract) { toast('Connect wallet first','error'); return; }
+  const a = document.getElementById('checkAddr').value.trim();
+  if (!ethers.utils.isAddress(a)) { toast('Invalid address','error'); return; }
+  try {
+    const r = await contract.getRole(a);
+    const n = r.toNumber ? r.toNumber() : Number(r);
+    document.getElementById('roleResult').innerHTML =
+      `<span class="role-badge ${ROLE_CLASS[n]}">${ROLES[n]||'None'}</span>`;
+  } catch(e) { toast(parseErr(e),'error'); }
+}
+
+// ── Error parser ──────────────────────────────────────────────────────────────
+function parseErr(e) {
+  const raw = e?.data?.message || e?.reason || e?.message || 'Transaction failed';
+  const m = raw.match(/ProofTrack: (.+?)(?:"|$)/);
+  return m ? m[1] : raw.slice(0,120);
+}
+</script>
+</body>
+</html>
