@@ -84,6 +84,7 @@ Admin can:
 ## 📂 Project Structure
 
 ```bash
+
 ProofTrack/
 ├── contracts/
 │   └── ProofTrack.sol
@@ -92,10 +93,14 @@ ProofTrack/
 ├── frontend/
 │   └── index.html
 ├── .env.example
+├── .gitignore
 ├── hardhat.config.ts
 ├── package.json
+├── package-lock.json
+├── tsconfig.json
 └── README.md
 ```
+
 
 ---
 
