@@ -60,6 +60,16 @@ Admin can:
 
 ---
 
+## Smart Contract
+Core logic includes:
+- Product registration
+- Ownership transfers
+- Manufacturer whitelisting
+- Role-based access control
+- Authenticity verification
+
+---
+
 ## 🛠 Tech Stack
 
 **Blockchain**
@@ -85,7 +95,7 @@ Admin can:
 
 ```bash
 
-ProofTrack/
+proofTrack-blockchain/
 ├── contracts/
 │   └── ProofTrack.sol
 ├── scripts/
@@ -108,8 +118,8 @@ ProofTrack/
 
 ### Clone repo
 ```bash
-git clone https://github.com/yourusername/prooftrack.git
-cd prooftrack
+git clone https://github.com/shubha229/proofTrack-blockchain.git
+cd proofTrack-blockchain
 ```
 
 ### Install dependencies
@@ -163,12 +173,12 @@ Or deploy frontend using Vercel.
 
 ---
 
-## 🌐 Live Deployment
-Hosted on:
-- Vercel  
-- Ethereum Sepolia Testnet
+## 🌐 Live Demo
 
-(Insert live demo link here)
+Frontend: [Live Demo](https://proof-track-blockchain.vercel.app/)
+
+Network:
+Ethereum Sepolia Testnet
 
 ---
 
@@ -215,12 +225,14 @@ Consumer verifies authenticity
 ---
 
 ## 📸 Screenshots
-Add screenshots here:
 
-- Dashboard  
-- Product Verification  
-- Supply Chain Tracking  
-- Smart Contract Deployment
+<img width="1919" height="950" alt="image" src="https://github.com/user-attachments/assets/ffdc69be-7ca7-4dda-a6d3-4800d7bcc7b4" />
+
+<img width="875" height="904" alt="image" src="https://github.com/user-attachments/assets/5531b889-583c-47d8-b9b7-45119edf1c81" />
+
+<img width="881" height="775" alt="image" src="https://github.com/user-attachments/assets/55e5e0c6-bfb1-401a-a7b8-04a437dd2f6c" />
+
+<img width="745" height="924" alt="image" src="https://github.com/user-attachments/assets/2d506568-9fc0-4c13-b0ee-a65a5cdc8ef1" />
 
 ---
 
@@ -228,6 +240,3 @@ Add screenshots here:
 Built as a blockchain mini project exploring decentralized trust and supply-chain innovation.
 
 ---
-
-## License
-MIT
